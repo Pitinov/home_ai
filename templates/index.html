@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Пошук житла в Україні</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="page">
+
+    <header class="hero">
+        <div class="hero-content">
+            <div class="badge">AI Real Estate Search</div>
+
+            <h1>Пошук житла в Україні через ШІ</h1>
+
+            <p>
+                Напишіть запит звичайною мовою українською, російською або англійською.
+                Система зрозуміє місто, бюджет, район, ВПО, дітей, тварин та покаже реальні оголошення з OLX.
+            </p>
+        </div>
+    </header>
+
+    <main class="main">
+
+        <section class="search-panel">
+            <form method="POST" class="search-form">
+
+                <label class="input-label" for="query">
+                    Ваш запит
+                </label>
+
+                <textarea
+                        id="query"
+                        name="query"
+                        placeholder="Наприклад: Потрібна квартира у Львові до 12000 грн для сімʼї з дитиною, ми ВПО"
+                        required>{{ query }}</textarea>
+
+                <div class="options">
+
+                    <label class="option-card">
+                        <input
+                                type="checkbox"
+                                checked
+                                disabled
+                        >
+                        <span>
+                            <strong>OLX</strong>
+                            <small>Основне джерело реальних оголошень</small>
+                        </span>
+                    </label>
+
+                    <label class="option-card idp">
+                        <input
+                                type="checkbox"
+                                name="use_idp_mode"
+                                {% if use_idp_mode %}checked{% endif %}
+                        >
+                        <span>
+                            <strong>ВПО режим</strong>
+                            <small>Підсилити пошук для переселенців</small>
+                        </span>
+                    </label>
+
+                </div>
+
+                <button type="submit" class="search-button">
+                    Знайти житло
+                </button>
+
+            </form>
+        </section>
+
+        {% if message %}
+            <section class="message-box">
+                {{ message }}
+            </section>
+        {% endif %}
+
+        {% if params %}
+            <section class="analysis-box">
+                <h2>Що зрозумів ШІ</h2>
+
+                <div class="analysis-grid">
+
+                    <div>
+                        <span>Місто</span>
+                        <strong>{{ params.city or "Не вказано" }}</strong>
+                    </div>
+
+                    <div>
+                        <span>Область</span>
+                        <strong>{{ params.region or "Не вказано" }}</strong>
+                    </div>
+
+                    <div>
+                        <span>Район</span>
+                        <strong>{{ params.district or "Не вказано" }}</strong>
+                    </div>
+
+                    <div>
+                        <span>Тип</span>
+                        <strong>
+                            {% if params.type == "apartment" %}
+                                Квартира
+                            {% elif params.type == "room" %}
+                                Кімната
+                            {% elif params.type == "house" %}
+                                Будинок
+                            {% else %}
+                                Будь-яке житло
+                            {% endif %}
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Операція</span>
+                        <strong>
+                            {% if params.deal_type == "buy" %}
+                                Купівля
+                            {% else %}
+                                Оренда
+                            {% endif %}
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Бюджет</span>
+                        <strong>
+                            {% if params.max_price %}
+                                до {{ params.max_price }} {{ params.currency }}
+                            {% else %}
+                                Не вказано
+                            {% endif %}
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Кімнати</span>
+                        <strong>{{ params.rooms or "Не вказано" }}</strong>
+                    </div>
+
+                    <div>
+                        <span>ВПО</span>
+                        <strong>{% if params.idp %}Так{% else %}Ні{% endif %}</strong>
+                    </div>
+
+                    <div>
+                        <span>Діти</span>
+                        <strong>{% if params.children %}Так{% else %}Ні{% endif %}</strong>
+                    </div>
+
+                    <div>
+                        <span>Тварини</span>
+                        <strong>{% if params.pets %}Так{% else %}Ні{% endif %}</strong>
+                    </div>
+
+                </div>
+            </section>
+        {% endif %}
+
+        {% if source_status %}
+            <section class="source-status">
+                <h2>Статус джерела</h2>
+
+                <div class="status-grid">
+
+                    {% if source_status.olx.enabled %}
+                        <div class="status-card {% if source_status.olx.ok %}ok{% else %}bad{% endif %}">
+                            <strong>OLX</strong>
+                            <span>{{ source_status.olx.message }}</span>
+                        </div>
+                    {% endif %}
+
+                </div>
+            </section>
+        {% endif %}
+
+        {% if results %}
+            <section class="results-section">
+                <div class="results-header">
+                    <h2>Знайдені оголошення</h2>
+                    <span>{{ results|length }} варіантів</span>
+                </div>
+
+                <div class="results-grid">
+
+                    {% for item in results %}
+                        <article class="result-card">
+
+                            <div class="image-wrap">
+                                {% if item.image %}
+                                    <img src="{{ item.image }}" alt="{{ item.title }}">
+                                {% else %}
+                                    <div class="no-image">
+                                        Немає фото
+                                    </div>
+                                {% endif %}
+
+                                <div class="source-badge">
+                                    {{ item.source }}
+                                </div>
+                            </div>
+
+                            <div class="card-body">
+
+                                <div class="relevance">
+                                    {{ item.relevance_label }}
+                                </div>
+
+                                <h3>{{ item.title }}</h3>
+
+                                {% if item.price %}
+                                    <div class="price">
+                                        {{ item.price }}
+                                    </div>
+                                {% endif %}
+
+                                {% if item.location %}
+                                    <div class="location">
+                                        {{ item.location }}
+                                    </div>
+                                {% endif %}
+
+                                {% if item.matched_reasons %}
+                                    <ul class="reasons">
+                                        {% for reason in item.matched_reasons[:3] %}
+                                            <li>{{ reason }}</li>
+                                        {% endfor %}
+                                    </ul>
+                                {% endif %}
+
+                                {% if item.warning %}
+                                    <div class="warning">
+                                        {{ item.warning }}
+                                    </div>
+                                {% endif %}
+
+                                <a
+                                        href="{{ item.url }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="open-button"
+                                >
+                                    Відкрити оголошення
+                                </a>
+
+                            </div>
+
+                        </article>
+                    {% endfor %}
+
+                </div>
+            </section>
+        {% endif %}
+
+    </main>
+
+</div>
+
+</body>
+</html>
